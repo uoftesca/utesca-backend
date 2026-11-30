@@ -26,7 +26,7 @@ from domains.events.registrations.models import (
     TicketCheckInRequest,
     TicketCheckInResponse,
 )
-from utils.rate_limit import medium_rate_limit
+from utils.rate_limit import light_rate_limit, medium_rate_limit
 
 from .service import RegistrationService
 
@@ -93,7 +93,7 @@ async def delete_registration_file(
 async def check_in_registration(
     registration_id: UUID,
     payload: TicketCheckInRequest,
-    _rl: None = Depends(medium_rate_limit("check_in_event_registration")),
+    _rl: None = Depends(light_rate_limit("check_in_event_registration")),
     current_user: UserResponse = Depends(get_current_user),
     service: RegistrationService = Depends(get_registration_service),
 ):
@@ -117,7 +117,7 @@ async def check_in_registration(
 )
 async def manually_check_in_registration(
     registration_id: UUID,
-    _rl: None = Depends(medium_rate_limit("manually_check_in_event_registration")),
+    _rl: None = Depends(light_rate_limit("manually_check_in_event_registration")),
     current_user: UserResponse = Depends(get_current_vp_or_admin),
     service: AttendanceService = Depends(get_attendance_service),
 ):
@@ -136,7 +136,7 @@ async def list_registrations(
     page: int = 1,
     limit: int = 20,
     search: Optional[str] = None,
-    _rl: None = Depends(medium_rate_limit("get_event_registrations")),
+    _rl: None = Depends(light_rate_limit("get_event_registrations")),
     current_user: UserResponse = Depends(get_current_user),
     service: RegistrationService = Depends(get_registration_service),
 ):
@@ -162,7 +162,7 @@ async def list_registrations(
 )
 async def get_registration(
     registration_id: UUID,
-    _rl: None = Depends(medium_rate_limit("get_event_registration")),
+    _rl: None = Depends(light_rate_limit("get_event_registration")),
     current_user: UserResponse = Depends(get_current_user),
     service: RegistrationService = Depends(get_registration_service),
 ):
