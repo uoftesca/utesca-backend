@@ -65,24 +65,6 @@ async def get_events(
     return service.get_events(status=status_filter)
 
 
-@router.get("/default-registration-form", response_model=RegistrationFormSchema)
-async def get_default_registration_form(
-    _rl: None = Depends(light_rate_limit("get_default_registration_form")),
-    current_user: UserResponse = Depends(get_current_vp_or_admin),
-    service: EventService = Depends(get_event_service),
-):
-    """
-    Get the default registration form for events.
-
-    - **Authorization**: Only VPs and Co-presidents can get the default registration form
-    - **Directors**: Will receive 403 Forbidden
-
-    Returns:
-        RegistrationFormSchema: Default registration form schema
-    """
-    return service.get_default_registration_form()
-
-
 @router.get("/{event_id}", response_model=EventResponse)
 async def get_event_by_id(
     event_id: UUID,
