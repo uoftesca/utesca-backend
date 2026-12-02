@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 
 from domains.auth.dependencies import get_current_vp_or_admin, get_optional_user
 from domains.auth.models import UserResponse
-from utils.rate_limit import light_rate_limit, medium_rate_limit
+from utils.rate_limit import medium_rate_limit
 
 from .models import (
     EventCreate,
@@ -20,7 +20,6 @@ from .models import (
     EventResponse,
     EventStatus,
     EventUpdate,
-    RegistrationFormSchema,
 )
 from .service import EventService
 
