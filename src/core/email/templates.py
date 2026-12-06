@@ -554,8 +554,11 @@ def build_online_meeting_email(
     escaped_datetime = html.escape(event_datetime)
     escaped_location = html.escape(event_location)
     escaped_management_url = html.escape(management_url, quote=True)
-    password_html = None if meeting_password is None else \
-            f'<code style="font-family: monospace; background-color: #eeeeee; padding: 2px 5px;">{html.escape(meeting_password, quote=True)}</code>'
+    password_html = (
+        None
+        if meeting_password is None
+        else f'<code style="font-family: monospace; background-color: #eeeeee; padding: 2px 5px;">{html.escape(meeting_password, quote=True)}</code>'
+    )
 
     body_content = f"""
                             <p style="font-size: 16px; color: #333333; margin: 0 0 20px 0;">
@@ -575,10 +578,8 @@ def build_online_meeting_email(
                             {_build_cta_button(meeting_link, "Join Meeting")}
 
                             <p style="font-size: 14px; color: #666666; margin: 20px 0; text-align: center;">
-                                Meeting Password: {
-                                    'None' if password_html is None else password_html
-                                }
-                                {'' if password_html is None else "<br>Do not share it."}
+                                Meeting Password: {"None" if password_html is None else password_html}
+                                {"" if password_html is None else "<br>Do not share it."}
                             </p>
 
                             <p style="font-size: 16px; color: #333333; margin: 20px 0;">
@@ -603,9 +604,10 @@ Location: {event_location}
 JOIN MEETING
 Link: {meeting_link}
 {
-    "No password is required to join the meeting." if meeting_password is None \
-    else f"The meeting password is {meeting_password}. Do not share it"
-}
+        "No password is required to join the meeting."
+        if meeting_password is None
+        else f"The meeting password is {meeting_password}. Do not share it"
+    }
 
 MANAGE YOUR REGISTRATION
 View your registration or cancel your attendance:
