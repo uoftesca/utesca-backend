@@ -106,6 +106,8 @@ class EventCreate(BaseModel):
     acceptance_email_template: Optional[EmailTemplate] = None
     rejection_email_template: Optional[EmailTemplate] = None
     waitlisted_email_template: Optional[EmailTemplate] = None
+    meeting_link: Optional[str] = None
+    meeting_password: Optional[str] = None
 
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
@@ -131,6 +133,8 @@ class EventUpdate(BaseModel):
     acceptance_email_template: Optional[EmailTemplate] = None
     rejection_email_template: Optional[EmailTemplate] = None
     waitlisted_email_template: Optional[EmailTemplate] = None
+    meeting_link: Optional[str] = None
+    meeting_password: Optional[str] = None
 
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
@@ -167,6 +171,8 @@ class EventResponse(BaseModel):
     acceptance_email_template: Optional[EmailTemplate] = None
     rejection_email_template: Optional[EmailTemplate] = None
     waitlisted_email_template: Optional[EmailTemplate] = None
+    meeting_link: Optional[str] = None
+    meeting_password: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True, alias_generator=to_camel, populate_by_name=True)
 

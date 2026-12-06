@@ -390,15 +390,25 @@ class RegistrationService:
                 custom_template=event.waitlisted_email_template,
             )
         elif registration.status == "confirmed" and management_token and ticket_token:
-            email_service.send_e_ticket(
-                **email_args,
-                management_url=build_management_url(
-                    get_settings().BASE_URL_PUBLIC,
-                    registration.id,
-                    management_token,
-                ),
-                qr_code_png=generate_ticket_qr_png(registration.id, ticket_token),
+            management_url = build_management_url(
+                get_settings().BASE_URL_PUBLIC,
+                registration.id,
+                management_token,
             )
+
+            if event.meeting_link is None:
+                email_service.send_e_ticket(
+                    **email_args,
+                    management_url=management_url,
+                    qr_code_png=generate_ticket_qr_png(registration.id, ticket_token),
+                )
+            else:
+                email_service.send_online_meeting(
+                    **email_args,
+                    management_url=management_url,
+                    meeting_link=event.meeting_link,
+                    meeting_password=event.meeting_password,
+                )
         elif registration.status == "submitted" and management_token:
             email_service.send_application_received(
                 **email_args,
