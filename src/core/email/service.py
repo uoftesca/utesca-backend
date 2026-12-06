@@ -29,6 +29,7 @@ from .templates import (
     build_event_reminder_email,
     build_identity_verification_email,
     build_onboarding_email,
+    build_online_meeting_email,
     build_rsvp_decline_notification,
 )
 
@@ -306,6 +307,34 @@ class EmailService:
             html_body=html_body,
             text_body=text_body,
             attachments=[attachment],
+        )
+
+    def send_online_meeting(
+        self,
+        to: str,
+        full_name: Optional[str],
+        event_title: str,
+        event_datetime: str,
+        event_location: str,
+        management_url: str,
+        meeting_link: str,
+        meeting_password: Optional[str],
+    ):
+        """Send meeting info with the meeting and management link."""
+        html_body, text_body = build_online_meeting_email(
+            full_name=full_name,
+            event_title=event_title,
+            event_datetime=event_datetime,
+            event_location=event_location,
+            management_url=management_url,
+            meeting_link=meeting_link,
+            meeting_password=meeting_password,
+        )
+        return self.send_email(
+            to=to,
+            subject=f"Meeting Info: {event_title}",
+            html_body=html_body,
+            text_body=text_body,
         )
 
     def send_attendance_confirmed(

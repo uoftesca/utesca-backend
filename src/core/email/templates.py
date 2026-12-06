@@ -539,6 +539,87 @@ University of Toronto Engineering Students Consulting Association
     return html_body, text_body
 
 
+def build_online_meeting_email(
+    full_name: Optional[str],
+    event_title: str,
+    event_datetime: str,
+    event_location: str,
+    management_url: str,
+    meeting_link: str,
+    meeting_password: Optional[str],
+) -> Tuple[str, str]:
+    """Build the online meeting email; the meeting link is supplied as an inline hyperlink."""
+    greeting = f"Hi {html.escape(full_name)}," if full_name else "Hello!"
+    escaped_title = html.escape(event_title)
+    escaped_datetime = html.escape(event_datetime)
+    escaped_location = html.escape(event_location)
+    escaped_management_url = html.escape(management_url, quote=True)
+    password_html = None if meeting_password is None else \
+            f'<code style="font-family: monospace; background-color: #eeeeee; padding: 2px 5px;">{html.escape(meeting_password, quote=True)}</code>'
+
+    body_content = f"""
+                            <p style="font-size: 16px; color: #333333; margin: 0 0 20px 0;">
+                                {greeting}
+                            </p>
+
+                            <p style="font-size: 16px; color: #333333; margin: 0 0 20px 0;">
+                                You're confirmed for <strong>{escaped_title}</strong>.
+                            </p>
+
+                            {_build_event_details_box(escaped_title, escaped_datetime, escaped_location)}
+
+                            <p style="font-size: 16px; color: #333333; margin: 20px 0;">
+                                Use the link below to join the meeting when the event starts.
+                            </p>
+
+                            {_build_cta_button(meeting_link, "Join Meeting")}
+
+                            <p style="font-size: 14px; color: #666666; margin: 20px 0; text-align: center;">
+                                Meeting Password: {
+                                    'None' if password_html is None else password_html
+                                }
+                                {'' if password_html is None else "<br>Do not share it."}
+                            </p>
+
+                            <p style="font-size: 16px; color: #333333; margin: 20px 0;">
+                                Use the link below to view your registration or cancel your attendance.
+                            </p>
+
+                            {_build_cta_button(escaped_management_url, "Manage Registration")}
+    """
+
+    html_body = _build_email_html(f"Meeting Info for {escaped_title}", body_content)
+    text_name = f"Hi {full_name}," if full_name else "Hello!"
+    text_body = f"""{text_name}
+
+You're confirmed for {event_title}. The meeting info is included with this email.
+
+EVENT DETAILS
+-------------
+Event: {event_title}
+Date & Time: {event_datetime}
+Location: {event_location}
+
+JOIN MEETING
+Link: {meeting_link}
+{
+    "No password is required to join the meeting." if meeting_password is None \
+    else f"The meeting password is {meeting_password}. Do not share it"
+}
+
+MANAGE YOUR REGISTRATION
+View your registration or cancel your attendance:
+{management_url}
+
+---
+Questions? Reply to this email.
+
+University of Toronto Engineering Students Consulting Association
+"""
+
+    return html_body, text_body
+
+
 def build_attendance_confirmed_email(
     full_name: Optional[str],
     event_title: str,
