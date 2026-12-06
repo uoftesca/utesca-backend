@@ -603,11 +603,7 @@ Location: {event_location}
 
 JOIN MEETING
 Link: {meeting_link}
-{
-        "No password is required to join the meeting."
-        if meeting_password is None
-        else f"The meeting password is {meeting_password}. Do not share it"
-    }
+Password: {"None" if meeting_password is None else meeting_password}
 
 MANAGE YOUR REGISTRATION
 View your registration or cancel your attendance:
