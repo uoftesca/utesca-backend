@@ -2,9 +2,12 @@
 -- Date: September 20, 2026
 -- Description: Creates a pending registration and its verification token atomically
 -- Applies to: BOTH test and prod schemas
--- Depends on: add_registration_token_storage.sql and set_event_registration_pending_default.sql
+-- Depends on: add_registration_token_storage.sql, set_event_registration_pending_default.sql
+--             and add_zeffy_payment_to_registrations.sql (p_zeffy_payment_id)
 
 -- TEST SCHEMA
+
+DROP FUNCTION IF EXISTS test.create_pending_event_registration(uuid, jsonb, text, text, text, timestamptz);
 
 CREATE OR REPLACE FUNCTION test.create_pending_event_registration(
     p_event_id uuid,
@@ -12,7 +15,8 @@ CREATE OR REPLACE FUNCTION test.create_pending_event_registration(
     p_email text,
     p_upload_session_id text,
     p_token_hash text,
-    p_token_expires_at timestamptz
+    p_token_expires_at timestamptz,
+    p_zeffy_payment_id text DEFAULT NULL
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -51,14 +55,18 @@ BEGIN
         form_data,
         email,
         status,
-        verification_token
+        verification_token,
+        zeffy_payment_id,
+        payment_verified_at
     )
     VALUES (
         p_event_id,
         p_form_data,
         btrim(p_email),
         'pending_verification'::public.registration_status,
-        v_token.id
+        v_token.id,
+        p_zeffy_payment_id,
+        CASE WHEN p_zeffy_payment_id IS NULL THEN NULL ELSE now() END
     )
     RETURNING * INTO v_registration;
 
@@ -76,12 +84,14 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION test.create_pending_event_registration(uuid, jsonb, text, text, text, timestamptz)
+REVOKE ALL ON FUNCTION test.create_pending_event_registration(uuid, jsonb, text, text, text, timestamptz, text)
 FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION test.create_pending_event_registration(uuid, jsonb, text, text, text, timestamptz)
+GRANT EXECUTE ON FUNCTION test.create_pending_event_registration(uuid, jsonb, text, text, text, timestamptz, text)
 TO service_role;
 
 -- PROD SCHEMA
+
+DROP FUNCTION IF EXISTS prod.create_pending_event_registration(uuid, jsonb, text, text, text, timestamptz);
 
 CREATE OR REPLACE FUNCTION prod.create_pending_event_registration(
     p_event_id uuid,
@@ -89,7 +99,8 @@ CREATE OR REPLACE FUNCTION prod.create_pending_event_registration(
     p_email text,
     p_upload_session_id text,
     p_token_hash text,
-    p_token_expires_at timestamptz
+    p_token_expires_at timestamptz,
+    p_zeffy_payment_id text DEFAULT NULL
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -128,14 +139,18 @@ BEGIN
         form_data,
         email,
         status,
-        verification_token
+        verification_token,
+        zeffy_payment_id,
+        payment_verified_at
     )
     VALUES (
         p_event_id,
         p_form_data,
         btrim(p_email),
         'pending_verification'::public.registration_status,
-        v_token.id
+        v_token.id,
+        p_zeffy_payment_id,
+        CASE WHEN p_zeffy_payment_id IS NULL THEN NULL ELSE now() END
     )
     RETURNING * INTO v_registration;
 
@@ -153,8 +168,8 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION prod.create_pending_event_registration(uuid, jsonb, text, text, text, timestamptz)
+REVOKE ALL ON FUNCTION prod.create_pending_event_registration(uuid, jsonb, text, text, text, timestamptz, text)
 FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION prod.create_pending_event_registration(uuid, jsonb, text, text, text, timestamptz)
+GRANT EXECUTE ON FUNCTION prod.create_pending_event_registration(uuid, jsonb, text, text, text, timestamptz, text)
 TO service_role;
 
