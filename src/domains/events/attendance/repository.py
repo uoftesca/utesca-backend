@@ -58,7 +58,6 @@ class AttendanceRepository:
             .in_("id", [str(rid) for rid in registration_ids])
             .in_("status", ["accepted", "confirmed"])
             .eq("checked_in", False)
-            .select("*")  # type: ignore[attr-defined]
             .execute()
         )
 
