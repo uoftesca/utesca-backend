@@ -33,7 +33,6 @@ class AttendanceRepository:
             .eq("id", str(registration_id))
             .in_("status", ["accepted", "confirmed"])
             .eq("checked_in", False)
-            .select("*")  # type: ignore[attr-defined]
             .execute()
         )
         if not result.data:
@@ -59,7 +58,6 @@ class AttendanceRepository:
             .in_("id", [str(rid) for rid in registration_ids])
             .in_("status", ["accepted", "confirmed"])
             .eq("checked_in", False)
-            .select("*")  # type: ignore[attr-defined]
             .execute()
         )
 
