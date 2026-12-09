@@ -3,7 +3,7 @@ Repository for event registrations data access.
 """
 
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple, cast
+from typing import Any, Dict, List, Optional, Set, Tuple, cast
 from uuid import UUID
 
 from postgrest import CountMethod, ReturnMethod
@@ -30,6 +30,7 @@ class RegistrationsRepository:
         upload_session_id: str,
         token_hash: str,
         token_expires_at: datetime,
+        zeffy_payment_id: Optional[str] = None,
     ) -> Tuple[RegistrationResponse, TokenRecord]:
         params: Dict[str, Any] = {
             "p_event_id": str(event_id),
@@ -38,6 +39,7 @@ class RegistrationsRepository:
             "p_upload_session_id": upload_session_id,
             "p_token_hash": token_hash,
             "p_token_expires_at": token_expires_at.isoformat(),
+            "p_zeffy_payment_id": zeffy_payment_id,
         }
         result = self.client.schema(self.schema).rpc("create_pending_event_registration", params).execute()
         if not result.data:
@@ -288,6 +290,23 @@ class RegistrationsRepository:
             offset += page_size
 
         return emails
+
+    def list_used_zeffy_payment_ids(self, event_id: UUID) -> Set[str]:
+        """Zeffy payment ids already backing a non-withdrawn registration for this event."""
+        result = (
+            self.client.schema(self.schema)
+            .table("event_registrations")
+            .select("zeffy_payment_id")
+            .eq("event_id", str(event_id))
+            .neq("status", "withdrawn")
+            .not_.is_("zeffy_payment_id", "null")
+            .execute()
+        )
+        return {
+            row["zeffy_payment_id"]
+            for row in result.data or []
+            if isinstance(row, dict) and isinstance(row.get("zeffy_payment_id"), str)
+        }
 
     def count_by_event(self, event_id: UUID) -> int:
         """

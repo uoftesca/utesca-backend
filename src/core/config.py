@@ -85,6 +85,9 @@ class Settings(BaseSettings):
     # Discord webhook
     DISCORD_WEBHOOK_URL: str
 
+    # Zeffy API key (Settings → Integrations → API), used to verify paid-event registrations
+    ZEFFY_API_KEY: Optional[str] = None
+
     @field_validator("BASE_URL_PUBLIC", "BASE_URL_PORTAL")
     @classmethod
     def validate_base_url(cls, v: str) -> str:

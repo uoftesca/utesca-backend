@@ -178,6 +178,20 @@ If the event has `max_capacity` set, `_disable_auto_accept_if_capacity_reached` 
 
 ---
 
+## Paid events (Zeffy)
+
+An optional `payment` key makes an event paid: `{"zeffyLink": "<Zeffy form URL>", "zeffyCampaignId": "<set by backend>"}`. Without it, the event is free.
+
+- **On event save**, `EventService._resolve_zeffy_campaign` finds the Zeffy campaign whose public URL matches `zeffyLink`. It stores the id in `zeffyCampaignId`. If no campaign matches, the save is rejected with 400.
+- **On submit**, `RegistrationService._verify_zeffy_payment` calls `GET https://api.zeffy.com/api/v1/payments?campaign=<id>&status=succeeded`. It accepts a payment only if `buyer.email` equals the form `email` (ignoring case), `refund_status` is not `full`, and no non-withdrawn registration of the event already holds it.
+  - **No payment found, or refunded:** 402
+  - **Payment already used:** 409
+  - **Zeffy unreachable or `ZEFFY_API_KEY` missing:** 503
+- The payment id is stored in `event_registrations.zeffy_payment_id`, with `payment_verified_at`. A partial unique index stops the same payment from backing two registrations; withdrawn registrations release their payment.
+- On paid events, the registration email cannot be changed after submission.
+
+---
+
 ## File upload mechanics
 
 File uploads are two-phase. See `docs/file-upload.md` for the full flow. Summary:

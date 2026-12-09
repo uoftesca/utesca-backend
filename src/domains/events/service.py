@@ -15,6 +15,7 @@ from core.config import get_settings
 from core.database import get_schema
 from supabase import Client, create_client
 from utils.google_drive_service import generate_direct_link
+from utils.zeffy import ZeffyUnavailableError, resolve_campaign_id
 
 from .models import (
     EventCreate,
@@ -22,6 +23,7 @@ from .models import (
     EventResponse,
     EventStatus,
     EventUpdate,
+    RegistrationFormSchema,
 )
 from .registrations.repository import RegistrationsRepository
 from .repository import EventRepository
@@ -156,6 +158,7 @@ class EventService:
         """
         Create a new event.
         """
+        self._resolve_zeffy_campaign(event_data.registration_form_schema)
         try:
             if event_data.image_url:
                 event_data.image_url = self._convert_google_drive_url_if_needed(event_data.image_url)
@@ -200,6 +203,7 @@ class EventService:
             desired_slug = current.slug
 
         event_data.slug = desired_slug
+        self._resolve_zeffy_campaign(event_data.registration_form_schema)
 
         event = self.repository.update(event_id, event_data)
         if not event:
@@ -208,6 +212,26 @@ class EventService:
                 detail=f"Event with id {event_id} not found",
             )
         return event
+
+    @staticmethod
+    def _resolve_zeffy_campaign(form_schema: Optional[RegistrationFormSchema]) -> None:
+        """Paid events: look up the Zeffy campaign behind the payment link and store its id."""
+        if not form_schema or not form_schema.payment:
+            return
+        payment = form_schema.payment
+        payment.zeffy_link = payment.zeffy_link.strip()
+        try:
+            payment.zeffy_campaign_id = resolve_campaign_id(payment.zeffy_link)
+        except ZeffyUnavailableError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Could not reach Zeffy to check the payment link. Please try saving again.",
+            ) from exc
+        if not payment.zeffy_campaign_id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="The Zeffy payment link does not match any Zeffy form of the UTESCA organization.",
+            )
 
     def delete_event(self, event_id: UUID) -> None:
         """

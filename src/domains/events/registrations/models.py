@@ -60,6 +60,8 @@ class RegistrationBase(BaseModel):
     checked_in: bool
     checked_in_at: Optional[datetime] = None
     checked_in_by: Optional[UUID] = None
+    zeffy_payment_id: Optional[str] = None
+    payment_verified_at: Optional[datetime] = None
     created_at: datetime
     updated_at: datetime
 

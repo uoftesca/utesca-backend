@@ -68,11 +68,24 @@ class FormFieldSchema(BaseModel):
     )
 
 
+class PaymentConfig(BaseModel):
+    """Zeffy payment settings; present only on paid events."""
+
+    zeffy_link: str = Field(..., min_length=1, max_length=500)
+    zeffy_campaign_id: Optional[str] = None  # resolved from zeffy_link by the backend on save
+
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+    )
+
+
 class RegistrationFormSchema(BaseModel):
     """Schema definition for dynamic registration form."""
 
     auto_accept: bool = False
     fields: List[FormFieldSchema] = Field(default_factory=list)
+    payment: Optional[PaymentConfig] = None
 
     model_config = ConfigDict(
         alias_generator=to_camel,

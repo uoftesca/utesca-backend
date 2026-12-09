@@ -114,6 +114,8 @@ def test_update_application_updates_form_data_and_email():
     updated = Mock()
     service.reg_repo = Mock()
     service.reg_repo.update_form_data.return_value = updated
+    service.events_repo = Mock()
+    service.events_repo.get_by_id.return_value.registration_form_schema = RegistrationFormSchema()  # free event
 
     result = service.update_application(registration_id, form_data)
 

@@ -26,6 +26,7 @@ from supabase import create_client
 from utils.file_utils import deduplicate_filename, generate_zip_filename
 from utils.timezone import format_datetime_toronto
 from utils.tokens import generate_token, hash_token
+from utils.zeffy import ZeffyUnavailableError, find_payment, resolve_campaign_id
 
 from ..models import AllowedFileType, EventResponse, FormFieldSchema, FormFieldType, RegistrationFormSchema
 from ..repository import EventRepository
@@ -50,6 +51,14 @@ REGISTRATION_NOT_ACCESSIBLE = "Registration not found or not accessible"
 NOT_ELIGIBLE_FOR_CONFIRMATION = "Registration is not eligible for confirmation"
 EVENT_PASSED = "Cannot confirm attendance - event has already passed"
 RSVP_CUTOFF_PASSED = "Cannot change RSVP - cutoff is 24 hours before event"
+PAYMENT_ALREADY_USED = (
+    "The Zeffy payment made with this email is already linked to another registration for this event. "
+    "If you already submitted, check your inbox for the verification email."
+)
+PAYMENT_VERIFICATION_FAILED = (
+    "We couldn't verify your Zeffy payment right now, so your registration was not submitted. "
+    "Please try again in a few minutes. If you already paid, your payment is safe."
+)
 
 
 class RegistrationService:
@@ -272,19 +281,65 @@ class RegistrationService:
                 detail="Email is required to verify the registration.",
             )
 
+        zeffy_payment_id = self._verify_zeffy_payment(event, form_schema, email.strip())
+
         settings = get_settings()
         raw_token = generate_token()
         expires_at = datetime.now(timezone.utc) + timedelta(hours=settings.REGISTRATION_VERIFICATION_TOKEN_TTL_HOURS)
-        registration, token_record = self.reg_repo.create_pending_registration(
-            event_id=event.id,
-            form_data=form_data,
-            email=email.strip(),
-            upload_session_id=upload_session_id,
-            token_hash=hash_token(raw_token),
-            token_expires_at=expires_at,
-        )
+        try:
+            registration, token_record = self.reg_repo.create_pending_registration(
+                event_id=event.id,
+                form_data=form_data,
+                email=email.strip(),
+                upload_session_id=upload_session_id,
+                token_hash=hash_token(raw_token),
+                token_expires_at=expires_at,
+                zeffy_payment_id=zeffy_payment_id,
+            )
+        except APIError as exc:
+            if zeffy_payment_id and exc.code == "23505":  # payment claimed by a concurrent registration
+                raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=PAYMENT_ALREADY_USED) from exc
+            raise
 
         return registration, IssuedToken(value=raw_token, record=token_record)
+
+    def _verify_zeffy_payment(self, event, form_schema: RegistrationFormSchema, email: str) -> Optional[str]:
+        """
+        Paid events only: require a succeeded, not fully refunded Zeffy payment for this event's
+        Zeffy form whose buyer email matches the registration email and that no other
+        (non-withdrawn) registration already uses. Returns the payment id, or None for free events.
+        """
+        payment = form_schema.payment
+        if not payment:
+            return None
+
+        try:
+            campaign_id = payment.zeffy_campaign_id or resolve_campaign_id(payment.zeffy_link)
+            if not campaign_id:
+                logger.error("Event %s has a Zeffy link that matches no Zeffy campaign", event.id)
+                raise ZeffyUnavailableError("unresolved Zeffy campaign")
+            result = find_payment(campaign_id, email, self.reg_repo.list_used_zeffy_payment_ids(event.id))
+        except ZeffyUnavailableError as exc:
+            logger.error("Zeffy payment verification failed for event %s: %s", event.id, exc)
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=PAYMENT_VERIFICATION_FAILED
+            ) from exc
+
+        if result.outcome == "paid" and result.payment_id:
+            return str(result.payment_id)
+        if result.outcome == "already_used":
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=PAYMENT_ALREADY_USED)
+        if result.outcome == "refunded":
+            raise HTTPException(
+                status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                detail=f"Your Zeffy payment made with {email} was refunded. Please pay again at "
+                f"{payment.zeffy_link} using this same email, then submit again.",
+            )
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail=f"Payment required: we found no completed Zeffy payment made with {email}. Pay at "
+            f"{payment.zeffy_link} using exactly this email ({email}), then submit this form again.",
+        )
 
     def send_verification_email(
         self,
@@ -1220,6 +1275,7 @@ class RegistrationService:
     def update_application(self, registration_id: UUID, form_data: Dict[str, Any]) -> RegistrationResponse:
         email = form_data.get("email")
         normalized_email = email.strip() if isinstance(email, str) and email.strip() else None
+        self._block_email_change_on_paid_event(registration_id, normalized_email)
         updated = self.reg_repo.update_form_data(registration_id, form_data, email=normalized_email)
         if not updated:
             raise HTTPException(
@@ -1227,6 +1283,21 @@ class RegistrationService:
                 detail="Failed to update application",
             )
         return updated
+
+    def _block_email_change_on_paid_event(self, registration_id: UUID, new_email: Optional[str]) -> None:
+        """The registration email must stay equal to the Zeffy payment email on paid events."""
+        if new_email is None:
+            return
+        registration = self.reg_repo.get_registration_by_id(registration_id)
+        if not registration or (registration.email or "").strip().lower() == new_email.lower():
+            return
+        event = self.events_repo.get_by_id(registration.event_id)
+        if event and event.registration_form_schema and event.registration_form_schema.payment:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="The email of a paid-event registration cannot be changed: it must match the "
+                "email used for your Zeffy payment.",
+            )
 
     def check_in_registration(
         self,
